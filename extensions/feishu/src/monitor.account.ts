@@ -38,6 +38,59 @@ export type FeishuReactionCreatedEvent = {
   action_time?: string;
 };
 
+/**
+ * 群成员新增事件
+ * https://open.feishu.cn/document/client-docs/bot-v3/events/group-chat/member-added
+ */
+export type FeishuChatMemberAddedEvent = {
+  chat_id: string;
+  operator?: {
+    open_id?: string;
+    union_id?: string;
+    user_id?: string;
+  };
+  members?: Array<{
+    open_id?: string;
+    union_id?: string;
+    user_id?: string;
+    name?: string;
+    tenant_key?: string;
+  }>;
+  event_time?: string;
+};
+
+/**
+ * 群成员退出事件
+ * https://open.feishu.cn/document/client-docs/bot-v3/events/group-chat/member-deleted
+ */
+export type FeishuChatMemberDeletedEvent = {
+  chat_id: string;
+  operator?: {
+    open_id?: string;
+    union_id?: string;
+    user_id?: string;
+  };
+  members?: Array<{
+    open_id?: string;
+    union_id?: string;
+    user_id?: string;
+    name?: string;
+    tenant_key?: string;
+  }>;
+  event_time?: string;
+};
+
+/**
+ * 群成员变化事件回调类型
+ */
+export type FeishuChatMemberEventCallback = (params: {
+  cfg: ClawdbotConfig;
+  accountId: string;
+  event: FeishuChatMemberAddedEvent | FeishuChatMemberDeletedEvent;
+  eventType: "added" | "deleted";
+  runtime?: RuntimeEnv;
+}) => Promise<void> | void;
+
 type ResolveReactionSyntheticEventParams = {
   cfg: ClawdbotConfig;
   accountId: string;
@@ -458,6 +511,38 @@ function registerEventHandlers(
     },
     "im.message.reaction.deleted_v1": async () => {
       // Ignore reaction removals
+    },
+    "im.chat.member.added_v1": async (data) => {
+      try {
+        const event = data as unknown as FeishuChatMemberAddedEvent;
+        const memberCount = event.members?.length ?? 0;
+        const memberNames = event.members
+          ?.slice(0, 3)
+          .map((m) => m.name ?? m.open_id ?? "unknown")
+          .join(", ");
+        const suffix = memberCount > 3 ? ` +${memberCount - 3} more` : "";
+        log(
+          `feishu[${accountId}]: member(s) added to chat ${event.chat_id}: ${memberNames}${suffix}`,
+        );
+      } catch (err) {
+        error(`feishu[${accountId}]: error handling member added event: ${String(err)}`);
+      }
+    },
+    "im.chat.member.deleted_v1": async (data) => {
+      try {
+        const event = data as unknown as FeishuChatMemberDeletedEvent;
+        const memberCount = event.members?.length ?? 0;
+        const memberNames = event.members
+          ?.slice(0, 3)
+          .map((m) => m.name ?? m.open_id ?? "unknown")
+          .join(", ");
+        const suffix = memberCount > 3 ? ` +${memberCount - 3} more` : "";
+        log(
+          `feishu[${accountId}]: member(s) removed from chat ${event.chat_id}: ${memberNames}${suffix}`,
+        );
+      } catch (err) {
+        error(`feishu[${accountId}]: error handling member deleted event: ${String(err)}`);
+      }
     },
     "card.action.trigger": async (data: unknown) => {
       try {
